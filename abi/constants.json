@@ -424,7 +424,8 @@
   },
   "paths": {
     "CONSOLE_PATH": "/devices/console",
-    "CONSOLES_DIR_PREFIX": "/devices/consoles/"
+    "CONSOLES_DIR_PREFIX": "/devices/consoles/",
+    "CONSOLE_LOG_PATH": "/devices/console-log"
   },
   "tokens": {
     "DATA_VOLUME_LABEL": "BORUIX_DATA",

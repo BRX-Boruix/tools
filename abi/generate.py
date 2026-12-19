@@ -140,7 +140,7 @@ def render_libsys_tokens(doc):
 
 def render_libsys_paths(doc):
     out = ["\n// ---------- 系统路径（与内核 devfs 同一事实源） ----------\n\n"]
-    for name in ("CONSOLE_PATH", "CONSOLES_DIR_PREFIX"):
+    for name in ("CONSOLE_PATH", "CONSOLES_DIR_PREFIX", "CONSOLE_LOG_PATH"):
         out.append('pub const %s: &str = "%s";\n' % (name, doc["paths"][name]))
     return "".join(out)
 
@@ -153,7 +153,8 @@ def render_kernel_path_names(doc):
     """
     out = ["\n// ---------- devfs 段名（由完整路径派生，勿手改） ----------\n\n"]
     for const, key in (("CONSOLE_NODE_NAME", "CONSOLE_PATH"),
-                       ("CONSOLES_DIR_NAME", "CONSOLES_DIR_PREFIX")):
+                       ("CONSOLES_DIR_NAME", "CONSOLES_DIR_PREFIX"),
+                       ("CONSOLE_LOG_NODE_NAME", "CONSOLE_LOG_PATH")):
         seg = doc["paths"][key].rstrip("/").rsplit("/", 1)[-1]
         out.append('pub const %s: &str = "%s";\n' % (const, seg))
     return "".join(out)
