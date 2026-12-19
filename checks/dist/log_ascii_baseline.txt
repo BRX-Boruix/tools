@@ -1,0 +1,30 @@
+# 日志正文非 ASCII 的**存量**清单（门禁只拦新增）。
+# 由 log_ascii.py --write-baseline 生成；只许减小，不许增大。
+kernel/crates/kernel/src/main.rs:1520
+kernel/crates/kernel/src/syscall.rs:4038
+kernel/crates/kernel/src/syscall.rs:4226
+kernel/crates/kernel/src/tests.rs:2930
+kernel/crates/kernel/src/tests.rs:2951
+kernel/crates/kernel/src/tests.rs:3126
+kernel/crates/kernel/src/tests.rs:3542
+kernel/crates/kernel/src/tests.rs:9699
+kernel/crates/kernel/src/tests.rs:9776
+kernel/crates/kernel/src/tests.rs:9777
+kernel/crates/kernel/src/tests.rs:9791
+kernel/crates/kernel/src/tests.rs:9979
+kernel/crates/kernel/src/tests.rs:10239
+kernel/crates/kernel/src/tests.rs:10254
+kernel/crates/kernel/src/tests.rs:10311
+kernel/crates/kernel/src/tests.rs:10327
+kernel/crates/kernel/src/tests.rs:10394
+kernel/crates/kernel/src/tests.rs:11522
+kernel/crates/kernel/src/tests.rs:11605
+kernel/crates/kernel/src/tests.rs:11676
+kernel/crates/kernel/src/tests.rs:11857
+kernel/crates/kernel/src/tests.rs:11999
+kernel/crates/kernel/src/tests.rs:12221
+kernel/crates/kernel/src/tests.rs:12241
+kernel/crates/kernel/src/tests.rs:18083
+kernel/crates/kernel/src/tests.rs:18084
+kernel/crates/kernel/src/tests.rs:18094
+kernel/crates/loader/src/lib.rs:1415
