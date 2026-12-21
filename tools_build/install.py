@@ -237,8 +237,37 @@ def cmd(args) -> int:
 
     # 目标规格以**规范三元组名**落在 sysroot 根：这样 RUST_TARGET_PATH=<prefix> 即可按名使用
     # （3P2-4 端点 B 的本地 Tier-3 形态），不再依赖 --target <path.json>。
+    # ---- std 用的 C ABI 兼容层（rust-std-boruix/compat）----
+    #
+    # 与 lib/libc.a **分开放**：std 的 musl 目标会自动加 `-lc`，若 compat 也叫 libc.a 且
+    # 在 sysroot/lib，会与 C 程序用的真 libc（含 Rust 运行时）混用 -> 重复定义。
+    # 故放 libstd-compat/，由 cargo-boruix 先 `-L` 它。
+    compat_script = os.path.join(config.PROJECT_ROOT, "rust-std-boruix", "scripts", "build_compat.py")
+    compat_dir = os.path.join(prefix, "libstd-compat")
+    if os.path.isfile(compat_script):
+        clang_bin, _lld_bin = _toolchain()
+        ar_bin = os.path.join(os.path.dirname(clang_bin or ""), "llvm-ar")
+        info("编译 std 兼容层 (libstd-compat)")
+        rc = _run([sys.executable, compat_script,
+                   "--out", compat_dir,
+                   "--clang", clang_bin or "clang",
+                   "--ar", ar_bin], cwd=config.PROJECT_ROOT)
+        if rc != 0:
+            return rc
+    else:
+        info("跳过 std 兼容层：未找到 rust-std-boruix（std 构建将不可用）")
+
     shutil.copy(os.path.join(config.PROJECT_ROOT, "sdk", "x86_64-unknown-boruix.json"),
                 os.path.join(prefix, "x86_64-unknown-boruix.json"))
+
+    # **std 用的兼容目标**：os=linux + env=musl + family=unix，让上游 std 零 fork 可用。
+    # 与 native 目标 x86_64-unknown-boruix.json 并存（后者给 C/no_std 用），互不影响。
+    compat_json = os.path.join(config.PROJECT_ROOT, "rust-std-boruix", "target",
+                               "x86_64-unknown-boruix-std.json")
+    if os.path.isfile(compat_json):
+        shutil.copy(compat_json, os.path.join(prefix, "x86_64-unknown-boruix-std.json"))
+    else:
+        info("跳过 std 兼容目标：未找到 rust-std-boruix/target/x86_64-unknown-boruix-std.json")
 
     with open(os.path.join(prefix, "cargo-config.toml"), "w", encoding="utf-8") as f:
         f.write(CARGO_CONFIG_TEMPLATE.format(
