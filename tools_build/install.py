@@ -284,6 +284,26 @@ def cmd(args) -> int:
         with open(drv + ".cmd", "w", encoding="utf-8", newline="\r\n") as f:
             f.write("@echo off\r\npython \"%~dp0boruix-clang\" %*\r\n")
 
+    # ---- cargo-boruix 一并装进 <prefix>/bin ----
+    #
+    # 第三方不该为了拿到这个包装器而先装一套 Rust 工具链去 `cargo install`。
+    # 它只依赖 sdk 源码（第三方本来就有），产物直接随 sysroot 下发最省事。
+    cb_src = os.path.join(config.PROJECT_ROOT, "sdk", "boruix_std", "cargo-boruix")
+    if os.path.isdir(cb_src):
+        info("编译 cargo-boruix")
+        rc = _run(["cargo", "build", "--release", "--manifest-path",
+                   os.path.join(cb_src, "Cargo.toml")], cwd=cb_src)
+        if rc != 0:
+            return rc
+        cb_out = os.path.join(config.PROJECT_ROOT, "sdk", "boruix_std", "target", "release")
+        for exe in ("cargo-boruix", "cargo-boruix.exe"):
+            src = os.path.join(cb_out, exe)
+            if os.path.isfile(src):
+                shutil.copy(src, os.path.join(bin_dir, exe))
+                break
+    else:
+        info("跳过 cargo-boruix：未找到 sdk/boruix_std/cargo-boruix")
+
     info("sysroot 就绪: " + prefix)
     for root, _dirs, files in os.walk(prefix):
         for name in sorted(files):
