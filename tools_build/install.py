@@ -80,7 +80,10 @@ def main(argv):
     cc = [clang, "--target=x86_64-unknown-none", "-ffreestanding", "-fno-builtin",
           "-fno-stack-protector", ("-fPIC" if shared else "-fno-pic"), "-O2", "-I", INCLUDE]
     # `-L<dir>` / `-l<name>`：透传给链接器，使程序产生正确的 DT_NEEDED。
-    libargs = [a for a in argv if a.startswith("-L") or a.startswith("-l")]
+    # 同时转发**直接的 `.so` 文件参数**——`-l` 解析在当前链接形态下不生效（实测），
+    # 而把 `.so` 当输入文件交给 ld.lld 可以正确产生 DT_NEEDED。
+    libargs = [a for a in argv
+               if a.startswith("-L") or a.startswith("-l") or a.endswith(".so")]
     objs = []
     for s in srcs:
         o = os.path.splitext(s)[0] + ".o"
