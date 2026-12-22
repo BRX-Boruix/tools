@@ -107,6 +107,9 @@ def main(argv):
             # 与前一 LOAD 同页）→ 内核按页映射两次 → AlreadyExists(17)。静态 ET_EXEC 没有
             # 动态链接器去施加 RELRO，故它本无意义。
             "-z", "norelro",
+# **--rosegment**：让只读段与可执行段各自成页。否则动态程序里 `.dynsym/.rela`
+# 那一段会与 `.text` 共享同一页 → 内核按页映射两次 → AlreadyExists(17)（实测）。
+            "--rosegment",
             "-T", os.path.join(LIB, "linker.ld")]
     r = subprocess.run(link)
     if r.returncode != 0:
