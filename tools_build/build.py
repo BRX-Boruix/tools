@@ -235,6 +235,16 @@ def _make_iso(profile: str = "debug") -> int:
         shutil.copy(sys_so, os.path.join(lib_dir, "libboruixc.so.1"))
         info("系统库已装入 ISO：/libraries/libboruixc.so.1")
 
+    # **解释器随 ISO 发布**：动态程序需要 rtld；与用户程序一起放进 /programs，
+    # 使 `./prog` 不再依赖「数据盘 3p/ 里恰好有一份 rtld」。缺失时如实告警。
+    rtld_bin = os.path.join(config.PROJECT_ROOT, "rtld", "target",
+                            "x86_64-unknown-boruix-std", "release", "rtld")
+    if os.path.isfile(rtld_bin):
+        shutil.copy(rtld_bin, os.path.join(prog_dir, "rtld.elf"))
+        info("解释器已装入 ISO：/programs/rtld.elf")
+    else:
+        info("警告：未找到 rtld 产物，/programs 将不含解释器")
+
     xorriso = config.XORRISO
     if not os.path.isfile(xorriso):
         err("未找到 xorriso，无法生成 ISO")
