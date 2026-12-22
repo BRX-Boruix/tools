@@ -75,8 +75,12 @@ def main(argv):
         out = argv[argv.index("-o") + 1]
     clang = _pick("BORUIX_CLANG", DEFAULT_CLANG, "clang")
     lld = _pick("BORUIX_LLD", DEFAULT_LLD, "ld.lld")
+    # **-shared**：产出可被 rtld 装载的动态库（需 -fPIC；可执行程序仍用 -fno-pic）。
+    shared = "-shared" in argv
     cc = [clang, "--target=x86_64-unknown-none", "-ffreestanding", "-fno-builtin",
-          "-fno-stack-protector", "-fno-pic", "-O2", "-I", INCLUDE]
+          "-fno-stack-protector", ("-fPIC" if shared else "-fno-pic"), "-O2", "-I", INCLUDE]
+    # `-L<dir>` / `-l<name>`：透传给链接器，使程序产生正确的 DT_NEEDED。
+    libargs = [a for a in argv if a.startswith("-L") or a.startswith("-l")]
     objs = []
     for s in srcs:
         o = os.path.splitext(s)[0] + ".o"
@@ -84,10 +88,16 @@ def main(argv):
         if r.returncode != 0:
             return r.returncode
         objs.append(o)
+    if shared:
+        # 动态库：不设入口、不链 user_main.o；带 SONAME 供 DT_NEEDED 匹配。
+        soname = os.path.basename(out)
+        shlink = [lld, "-shared", "-soname", soname, "-z", "norelro", "-o", out] + objs + [
+            os.path.join(LIB, "libc.a"), "-z", "noexecstack"]
+        return subprocess.run(shlink).returncode
     link = [lld, "-o", out, "-e", "_start", "-nostdlib", "--no-dynamic-linker",
             # **入口桥接用 argv 版**：本系统 argv[0] 是整条命令行，裸版会让 C 程序
             # 看不到任何参数（与 gcc/config/boruix.h 的 STARTFILE_SPEC 同一条理由）。
-            os.path.join(LIB, "user_main_argv.o")] + objs + [
+            os.path.join(LIB, "user_main_argv.o")] + objs + libargs + [
             os.path.join(LIB, "libc.a"), "-z", "noexecstack",
             # **必须 norelro**：ld.lld 默认 -z relro，会为数据段生成 GNU_RELRO，把第一个
             # RW 段拆成两个**共享同一页**的 PT_LOAD（实测：0x445d68 落在 0x445000 页，
