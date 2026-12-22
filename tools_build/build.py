@@ -216,6 +216,25 @@ def _make_iso(profile: str = "debug") -> int:
             return 1
         shutil.copy(elf, os.path.join(prog_dir, name + ".elf"))
 
+    # **系统动态库目录 `/libraries`**（Windows 心智：介质即系统）。
+    #
+    # 程序自带的同名库放在程序自己的目录里，rtld **先查程序目录、再查这里**。
+    # 构建期把 `libboruixc.so.1`（build_so.py 产出）装进来；缺它就往下走并告警——
+    # 「系统库目录存在但为空」比「目录不存在」更容易排查。
+    lib_dir = os.path.join(iso_root, "libraries")
+    os.makedirs(lib_dir, exist_ok=True)
+    sys_so = os.path.join(config.PROJECT_ROOT, "libc", "target",
+                          "x86_64-unknown-boruix", "release", "libboruixc.so.1")
+    if not os.path.isfile(sys_so):
+        info("系统库缺失，先构建共享 libc（tools_build/build_so.py）")
+        rc = _run([sys.executable, os.path.join(config.PROJECT_ROOT, "tools",
+                   "tools_build", "build_so.py")], cwd=config.PROJECT_ROOT)
+        if rc != 0:
+            info("警告：共享 libc 构建失败，/libraries 将为空（动态程序只能靠自带库）")
+    if os.path.isfile(sys_so):
+        shutil.copy(sys_so, os.path.join(lib_dir, "libboruixc.so.1"))
+        info("系统库已装入 ISO：/libraries/libboruixc.so.1")
+
     xorriso = config.XORRISO
     if not os.path.isfile(xorriso):
         err("未找到 xorriso，无法生成 ISO")
