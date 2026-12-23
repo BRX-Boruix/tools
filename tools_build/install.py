@@ -100,8 +100,14 @@ def main(argv):
     if shared:
         # 动态库：不设入口、不链 user_main.o；带 SONAME 供 DT_NEEDED 匹配。
         soname = os.path.basename(out)
+        # **必须用「不带 crt」的那份 libc**：带 crt 的 libc.a 里的 `_start` 引用
+        # `user_main`，一旦被拉进来，`.so` 就留下 `UND user_main`。链接期看不出来
+        # （exe 自己有），但 **dlopen 时会因急切解析失败而报「未定义符号 user_main」**
+        # ——2026-12-23 实测。故 `-shared` 优先用 `libc_nocrt.a`（install 时一并产出）。
+        nocrt = os.path.join(LIB, "libc_nocrt.a")
+        crt_lib = nocrt if os.path.isfile(nocrt) else os.path.join(LIB, "libc.a")
         shlink = [lld, "-shared", "-soname", soname, "-z", "norelro", "-o", out] + objs + [
-            os.path.join(LIB, "libc.a"), "-z", "noexecstack"]
+            crt_lib, "-z", "noexecstack"]
         return subprocess.run(shlink).returncode
     # **`-u _start` 不能省**：链接了 .so 之后，`-e _start` 不再强制从 libc.a 拉入该符号，
     # 结果是 `_start` 保持 weak undefined、`e_entry` 为 0（实测），程序无法执行。
@@ -216,6 +222,34 @@ def cmd(args) -> int:
         err("未找到 liblibc.a: " + src_a)
         return 1
     shutil.copy(src_a, os.path.join(lib_dir, "libc.a"))
+
+    # **再产一份「不带进程入口」的 libc**（`libc_nocrt.a`），专供 `-shared`。
+    #
+    # 为什么必须有：默认构建带 `crt` feature，里面的 `_start` 会引用 `user_main`；
+    # 只要有一个归档成员被拉进来，`_start` 就跟着进来，于是 `.so` 里留下
+    # `UND user_main`。链接期看不出来（exe 自己就有 user_main），但 **dlopen 时就炸**：
+    #
+    #     dlopen: .../libgreet.so 重定位失败: 未定义符号 user_main
+    #
+    # （2026-12-23 实测。rtld 是**急切**解析，不会替你忽略未定义符号。）
+    # 产物落在**独立的 target 目录**：两次构建产出同名 `liblibc.a`，同一路径会互相
+    # 覆盖——那是「静默取错东西」的典型坑，必须物理隔开。
+    info("编译 libc_nocrt.a (--no-default-features, 目标 %s)" % target_name)
+    nocrt_dir = os.path.join(config.PROJECT_ROOT, "libc", "target-nocrt")
+    rc = _run(["cargo", "build",
+               "--manifest-path", os.path.join(config.PROJECT_ROOT, "libc", "Cargo.toml"),
+               "--no-default-features",
+               "-Z", "build-std=core,alloc",
+               "--target", target_name,
+               "--target-dir", nocrt_dir] + (["--release"] if profile == "release" else []),
+              env=env)
+    if rc != 0:
+        return rc
+    src_nocrt = os.path.join(nocrt_dir, target_name, profile, "liblibc.a")
+    if not os.path.isfile(src_nocrt):
+        err("未找到 libc_nocrt.a: " + src_nocrt)
+        return 1
+    shutil.copy(src_nocrt, os.path.join(lib_dir, "libc_nocrt.a"))
 
     info("编译 C 运行时对象 (user_main.o)")
     rc = _run([sys.executable, os.path.join(config.PROJECT_ROOT, "csrc", "build_c.py"),

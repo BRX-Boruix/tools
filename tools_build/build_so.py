@@ -150,14 +150,19 @@ def main():
     # **--no-default-features**：关掉 libc/libsys 的 `crt` feature——`.so` 是库，不该带
     # 进程入口 `_start`（它会引用 `user_main`，在 `.so` 里留下 `UND user_main`，使 rtld 的
     # 急切符号解析失败；实测过）。静态可执行文件路径仍用默认（crt 开）。
+    # **独立的 target 目录**：本脚本用 `--no-default-features`（不带 crt）构建，
+    # 而 `install.py` 用默认 features（带 crt）构建，两者产出**同名** `liblibc.a`。
+    # 同一路径会互相覆盖 —— 谁后跑谁赢，而失败形态是「取到了另一半的产物」，
+    # 极难发现。物理隔开才安全（2026-12-23）。
     cmd = ["cargo", "build", "--manifest-path", os.path.join(LIBC, "Cargo.toml"),
            "--no-default-features",
-           "-Z", "build-std=core,alloc", "--target", TARGET]
+           "-Z", "build-std=core,alloc", "--target", TARGET,
+           "--target-dir", os.path.join(LIBC, "target-so")]
     if profile == "release":
         cmd.append("--release")
     run(cmd, env=env)
     # 3) 链成 .so。
-    a = os.path.join(LIBC, "target", TARGET, profile, "liblibc.a")
+    a = os.path.join(LIBC, "target-so", TARGET, profile, "liblibc.a")
     if not os.path.isfile(a):
         sys.exit("找不到 staticlib: " + a)
     out = os.path.join(LIBC, "target", TARGET, profile, SONAME)
@@ -191,7 +196,10 @@ def main():
     # 任何 C 头里、也没有任何库内引用 ⇒ `--gc-sections` 会把它们裁掉，接着链接**只链共享
     # libc** 的程序就报 `undefined symbol: __boruix_posix_argv`（D4 卡住的第二个原因）。
     # 它们不是对外 C ABI，但**用户进程的 crt 看得见**，所以必须进导出面与 gc 根。
-    CRT_BRIDGE_REQUIRED = ("__boruix_posix_argv",)
+    # 逐条都有实测理由：
+    #   __boruix_posix_argv   -- csrc/user_main_argv.c 直接 extern（POSIX argv 合成）
+    #   __boruix_init_environ -- 同一文件的入口桥调用（环境注册）
+    CRT_BRIDGE_REQUIRED = ("__boruix_posix_argv", "__boruix_init_environ")
     bridge = [s for s in CRT_BRIDGE_REQUIRED if s in defined]
     bridge_missing = [s for s in CRT_BRIDGE_REQUIRED if s not in defined]
     if bridge_missing:
