@@ -83,7 +83,8 @@ def main(argv):
     # 程序被装到非链接基址后这些引用全部失效（实测：跳入口即崩）。
     libc_link = os.path.join(LIB, "libboruixc.so") if (pie and os.path.isfile(os.path.join(LIB, "libboruixc.so"))) else os.path.join(LIB, "libc.a")
     cc = [clang, "--target=x86_64-unknown-none", "-ffreestanding", "-fno-builtin",
-          "-fno-stack-protector", ("-fPIC" if (shared or pie) else "-fno-pic"), "-O2", "-I", INCLUDE]
+          "-fno-stack-protector", ("-fPIC" if (shared or pie) else "-fno-pic"),
+          ("-ftls-model=initial-exec" if shared else "-O2"), "-I", INCLUDE]
     # `-L<dir>` / `-l<name>`：透传给链接器，使程序产生正确的 DT_NEEDED。
     # 同时转发**直接的 `.so` 文件参数**——`-l` 解析在当前链接形态下不生效（实测），
     # 而把 `.so` 当输入文件交给 ld.lld 可以正确产生 DT_NEEDED。
