@@ -199,7 +199,11 @@ def main():
     # 逐条都有实测理由：
     #   __boruix_posix_argv   -- csrc/user_main_argv.c 直接 extern（POSIX argv 合成）
     #   __boruix_init_environ -- 同一文件的入口桥调用（环境注册）
-    CRT_BRIDGE_REQUIRED = ("__boruix_posix_argv", "__boruix_init_environ")
+    #   __boruix_tls_ops      -- **数据**符号：头文件里是 `extern unsigned long x[2]`，
+    #                            生成器只认 `名字(` 形式，抓不到它，故必须手工列进来。
+    #                            rtld 靠它把「派生线程怎么建 TLS」交给 libc（D3 收尾）。
+    CRT_BRIDGE_REQUIRED = ("__boruix_posix_argv", "__boruix_init_environ",
+                           "__boruix_tls_ops")
     bridge = [s for s in CRT_BRIDGE_REQUIRED if s in defined]
     bridge_missing = [s for s in CRT_BRIDGE_REQUIRED if s not in defined]
     if bridge_missing:
