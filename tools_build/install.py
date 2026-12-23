@@ -77,6 +77,8 @@ def main(argv):
     lld = _pick("BORUIX_LLD", DEFAULT_LLD, "ld.lld")
     # **-shared**：产出可被 rtld 装载的动态库（需 -fPIC；可执行程序仍用 -fno-pic）。
     shared = "-shared" in argv
+    # **链接了共享库就要 PIE**：程序会被 rtld 装到任意基址，绝对地址必须相对化。
+    pie = (not shared) and any(a.endswith(".so") for a in argv)
     cc = [clang, "--target=x86_64-unknown-none", "-ffreestanding", "-fno-builtin",
           "-fno-stack-protector", ("-fPIC" if shared else "-fno-pic"), "-O2", "-I", INCLUDE]
     # `-L<dir>` / `-l<name>`：透传给链接器，使程序产生正确的 DT_NEEDED。
