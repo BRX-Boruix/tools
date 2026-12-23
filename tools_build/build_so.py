@@ -176,11 +176,30 @@ def main():
     declared_path = os.path.join(LIBC, "abi-exports.txt")
     declared = read_export_list(declared_path)
     # **导出面 = 声明集 ∩ 本库定义集**：`-shared` 下 version script 要求每个 global 都被本库
-    # 定义，而声明集来自头文件（含 dlopen 族——它们由 rtld 提供，libc 不定义），直接用会被
-    # `ld.lld` 拒绝（实测：version script assignment ... symbol not defined）。
+    # 定义，而声明集来自头文件，直接用会被 `ld.lld` 拒绝
+    # （实测：version script assignment ... symbol not defined）。
+    #
+    # 注：dlopen 族此前只由 rtld 提供、libc 不定义，故曾在这里被剔除。自 2026-12-23 起
+    # libc 提供了**链接期占位**（libc/src/dlfcn.rs），于是它们正常进入交集——
+    # 动态程序运行期仍会解析到 rtld 的真实现（`resolve` 内置表优先）。
     nm = toolchain.resolve_tool("llvm-nm", "BORUIX_NM")
     defined = defined_symbols(a, nm)
     kept, removed = abi_exports.intersect_exports(declared, defined)
+    # **crt 桥必需、但不由 C 头文件声明的符号**（2026-12-23 实测补入）。
+    #
+    # `csrc/user_main_argv.c`（每个 C 程序的入口桥）会直接 `extern` 它们，而它们既不在
+    # 任何 C 头里、也没有任何库内引用 ⇒ `--gc-sections` 会把它们裁掉，接着链接**只链共享
+    # libc** 的程序就报 `undefined symbol: __boruix_posix_argv`（D4 卡住的第二个原因）。
+    # 它们不是对外 C ABI，但**用户进程的 crt 看得见**，所以必须进导出面与 gc 根。
+    CRT_BRIDGE_REQUIRED = ("__boruix_posix_argv",)
+    bridge = [s for s in CRT_BRIDGE_REQUIRED if s in defined]
+    bridge_missing = [s for s in CRT_BRIDGE_REQUIRED if s not in defined]
+    if bridge_missing:
+        print("[build_so] 警告：crt 桥需要的符号不在本库定义集里：%s"
+              % ", ".join(bridge_missing))
+    if bridge:
+        kept = list(kept) + bridge
+        print("[build_so] 追加 crt 桥符号 %d 个：%s" % (len(bridge), ", ".join(bridge)))
     if not kept:
         sys.exit("声明集与本库定义集交集为空——拒绝产出无导出的 .so")
     if removed:
