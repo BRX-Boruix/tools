@@ -79,8 +79,11 @@ def main(argv):
     shared = "-shared" in argv
     # **链接了共享库就要 PIE**：程序会被 rtld 装到任意基址，绝对地址必须相对化。
     pie = (not shared) and any(a.endswith(".so") for a in argv)
+    # **PIE 必须链共享 libc**：静态 libc.a 含绝对立即数重定位，动态链接器无法修正，
+    # 程序被装到非链接基址后这些引用全部失效（实测：跳入口即崩）。
+    libc_link = os.path.join(LIB, "libboruixc.so") if (pie and os.path.isfile(os.path.join(LIB, "libboruixc.so"))) else os.path.join(LIB, "libc.a")
     cc = [clang, "--target=x86_64-unknown-none", "-ffreestanding", "-fno-builtin",
-          "-fno-stack-protector", ("-fPIC" if shared else "-fno-pic"), "-O2", "-I", INCLUDE]
+          "-fno-stack-protector", ("-fPIC" if (shared or pie) else "-fno-pic"), "-O2", "-I", INCLUDE]
     # `-L<dir>` / `-l<name>`：透传给链接器，使程序产生正确的 DT_NEEDED。
     # 同时转发**直接的 `.so` 文件参数**——`-l` 解析在当前链接形态下不生效（实测），
     # 而把 `.so` 当输入文件交给 ld.lld 可以正确产生 DT_NEEDED。
@@ -101,11 +104,13 @@ def main(argv):
         return subprocess.run(shlink).returncode
     # **`-u _start` 不能省**：链接了 .so 之后，`-e _start` 不再强制从 libc.a 拉入该符号，
     # 结果是 `_start` 保持 weak undefined、`e_entry` 为 0（实测），程序无法执行。
-    link = [lld, "-o", out, "-e", "_start", "-u", "_start", "-nostdlib", "--no-dynamic-linker",
+    link = [lld, "-o", out, "-e", "_start", "-u", "_start", "-nostdlib",
+            ("-pie" if pie else "-no-pie"),
+            "-T", os.path.join(LIB, ("linker-pie.ld" if pie else "linker.ld")),
             # **入口桥接用 argv 版**：本系统 argv[0] 是整条命令行，裸版会让 C 程序
             # 看不到任何参数（与 gcc/config/boruix.h 的 STARTFILE_SPEC 同一条理由）。
-            os.path.join(LIB, "user_main_argv.o")] + objs + [
-            os.path.join(LIB, "libc.a")] + libargs + [
+            os.path.join(LIB, "crt_start.o"), os.path.join(LIB, "user_main_argv.o")] + objs + [
+            libc_link] + libargs + [
             "-z", "noexecstack",
             # **必须 norelro**：ld.lld 默认 -z relro，会为数据段生成 GNU_RELRO，把第一个
             # RW 段拆成两个**共享同一页**的 PT_LOAD（实测：0x445d68 落在 0x445000 页，
@@ -115,7 +120,7 @@ def main(argv):
 # **--rosegment**：让只读段与可执行段各自成页。否则动态程序里 `.dynsym/.rela`
 # 那一段会与 `.text` 共享同一页 → 内核按页映射两次 → AlreadyExists(17)（实测）。
             "--rosegment",
-            "-T", os.path.join(LIB, "linker.ld")]
+            ]
     r = subprocess.run(link)
     if r.returncode != 0:
         return r.returncode
