@@ -33,8 +33,13 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS_DIR = os.path.dirname(_HERE)
 
-# 需要 QEMU 的检查 —— **显式登记**，不靠文件名猜。当前为空（原登记项已随其子系统归档）。
-HARDWARE_CHECKS = ()
+# 需要 QEMU 的检查 —— **显式登记**，不靠文件名猜。仅 `--hardware` 时跑。
+HARDWARE_CHECKS = (
+    # 动态链接的单命令回归：编译 14 个夹具 → 起机跑 8 个程序 → 判 8 组正向 + 3 条反向断言。
+    # **为什么必须登记进来**：此前它只存在于「我记得手动敲」里，而「忘记跑」与「通过」
+    # 在结果上无法区分（本文件开头讲的正是这件事）。
+    "checks/dynlink/run.py",
+)
 
 # 离线检查（宿主、秒级）。**新增检查必须登记在这里** —— 登记是强制的，
 # 不靠"自动发现"：自动发现会让"改名后静默少跑"无法察觉。
@@ -148,6 +153,13 @@ PRECONDITIONS = {
 # 单个检查的超时。超时**算失败**（不能当成 0）。
 CHECK_TIMEOUT_S = 300
 
+# 逐项覆盖：需要起机的检查天然慢（装 sysroot + 起机 + 跑 8 个程序约 12 分钟），
+# 用统一的 300 秒只会得到一个恒超时的红。**覆盖值必须是「实测耗时 × 余量」**，
+# 不能凭感觉写——写小了就是把「太慢」伪装成「失败」。
+CHECK_TIMEOUT_OVERRIDE = {
+    "checks/dynlink/run.py": 1800,
+}
+
 
 def select(hardware: bool) -> list:
     """选中要跑的检查（相对 `tools/` 的路径）。**纯逻辑、宿主可测**。"""
@@ -214,14 +226,15 @@ def run_one(relative: str):
     missing = missing_preconditions(relative)
     if missing:
         return SKIP, "缺前置 —— " + "；".join(missing)
+    timeout = CHECK_TIMEOUT_OVERRIDE.get(relative, CHECK_TIMEOUT_S)
     try:
         proc = subprocess.run(
             [sys.executable, full],
             cwd=_TOOLS_DIR,
-            timeout=CHECK_TIMEOUT_S,
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired:
-        return FAIL, "超时（%d 秒）" % CHECK_TIMEOUT_S
+        return FAIL, "超时（%d 秒）" % timeout
     if proc.returncode == 0:
         return OK, ""
     if proc.returncode == 2:
@@ -233,7 +246,7 @@ def run_one(relative: str):
 def main() -> int:
     parser = argparse.ArgumentParser(description="tools 统一回归入口")
     parser.add_argument("--hardware", action="store_true",
-                        help="额外跑需要 QEMU 的检查（当前登记表为空）")
+                        help="额外跑需要 QEMU 的检查（动态链接回归，约 12 分钟）")
     args = parser.parse_args()
 
     chosen = select(args.hardware)

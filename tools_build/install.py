@@ -230,6 +230,18 @@ def cmd(args) -> int:
         return 1
     shutil.copy(src_a, os.path.join(lib_dir, "libc.a"))
 
+    # **共享 libc 也铺一份**（`libboruixc.so`）：`-pie` 程序链的是它，缺了它任何
+    # 「链接了 .so 的 C 程序」都链不出来。它是 `build_so.py` 的产物，此处只**搬运**：
+    # 存在就拷（顺带保证 sysroot 自洽），不存在就给出可操作指引，而不是让下游报
+    # 「没有 lib/libboruixc.so」这种看不出该做什么的错。
+    so_src = os.path.join(config.PROJECT_ROOT, "libc", "target", target_name, profile, "libboruixc.so.1")
+    if os.path.isfile(so_src):
+        shutil.copy(so_src, os.path.join(lib_dir, "libboruixc.so"))
+        info("共享 libc 已就位：lib/libboruixc.so")
+    else:
+        info("提示：未找到 %s —— 需要先跑 python tools/tools_build/build_so.py，" % so_src)
+        info("      否则 -pie 程序（任何链接了 .so 的 C 程序）无法链接。")
+
     # **再产一份「不带进程入口」的 libc**（`libc_nocrt.a`），专供 `-shared`。
     #
     # 为什么必须有：默认构建带 `crt` feature，里面的 `_start` 会引用 `user_main`；
@@ -293,6 +305,11 @@ def cmd(args) -> int:
     shutil.copytree(inc_src, os.path.join(prefix, "usr", "include"), dirs_exist_ok=True)
     shutil.copy(os.path.join(config.PROJECT_ROOT, "csrc", "linker.ld"),
                 os.path.join(lib_dir, "linker.ld"))
+    # **PIE 的链接脚本也必须有**（2026-12-24 补）：驱动在「链接了 .so」时用
+    # `-T linker-pie.ld`，此前它同样**只靠手工拷进过 sysroot** ⇒ 新装的 sysroot
+    # 一链 PIE 就报 `cannot find linker script .../linker-pie.ld`。
+    shutil.copy(os.path.join(config.PROJECT_ROOT, "csrc", "linker-pie.ld"),
+                os.path.join(lib_dir, "linker-pie.ld"))
 
     # libm.a：**本系统没有单独的 libm**——数学函数就在 libc.a 里（libc/src/math_core*.rs
     # 经 math_exports.rs 导出）。但 g++ 的链接规格会给 C++ 程序加 `-lm`，缺它就直接失败：
