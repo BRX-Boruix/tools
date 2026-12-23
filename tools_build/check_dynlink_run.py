@@ -36,6 +36,8 @@ def _load(path):
 
 
 def main(argv):
+    want_d1 = "--d1" in argv
+    argv = [a for a in argv if not a.startswith("--")]
     if len(argv) != 1:
         sys.stderr.write(__doc__)
         return 2
@@ -58,6 +60,12 @@ def main(argv):
     # E：退出码 0（取**最后一条** run exited，避免更早的中途行干扰）
     codes = re.findall(r"run exited with code (-?\d+)", text)
     checks.append(("E 退出码 0", bool(codes) and codes[-1] == "0"))
+
+    if want_d1:
+        deleg = re.findall(r"dynamic image -> delegating to (\S+)", text)
+        checks.append(("F 解释器来自 ISO (/programs)", any("/programs/" in d for d in deleg)))
+        if deleg:
+            print("  info  解释器路径: " + ", ".join(sorted(set(deleg))))
 
     failed = [name for name, ok in checks if not ok]
     for name, ok in checks:
