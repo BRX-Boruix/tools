@@ -33,8 +33,13 @@ def fail(msg):
 
 
 def check_source_sync():
-    r = subprocess.run([sys.executable, GEN, "--check"], capture_output=True, text=True)
-    sys.stdout.write(r.stdout)
+    # **显式 utf-8 + errors="replace"**（2026-12-24 修）：`text=True` 走的是本机默认编码
+    # （本机 GBK），子进程输出里只要有一个字节解不出来，读线程就抛 UnicodeDecodeError、
+    # `r.stdout` 变成 None ⇒ 本脚本在 `sys.stdout.write(None)` 处**崩在输出阶段**，
+    # 看起来像「检查失败」而其实是检查器自己坏了（本仓库别处已按同一纪律处理过）。
+    r = subprocess.run([sys.executable, GEN, "--check"], capture_output=True,
+                       text=True, encoding="utf-8", errors="replace")
+    sys.stdout.write(r.stdout or "")
     if r.returncode != 0:
         sys.stderr.write(r.stderr)
         return 1
