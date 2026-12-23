@@ -190,15 +190,18 @@ def boot(log_path, timeout_s):
             time.sleep(2)
             if proc.poll() is not None:
                 break
+            # **必须按「整行等于哨兵」判**：init 会把整条命令行原样打到串口，
+            # 于是 `===DONE===` 在**命令回显**里就出现过一次（实测：立刻被判成「跑完了」，
+            # 2 秒后杀掉 QEMU，日志几乎是空的）。shell 的 `echo` 输出是**单独一行**，
+            # 用整行相等就能把两者分开。
             try:
                 with open(log_path, "r", encoding="utf-8", errors="replace") as g:
-                    g.seek(max(0, os.path.getsize(log_path) - 65536))
-                    tail = g.read()
+                    lines = g.readlines()
             except OSError:
-                tail = ""
-            if SENTINEL in tail:
+                lines = []
+            if any(ln.strip() == SENTINEL for ln in lines):
                 seen = True
-                time.sleep(2)  # 给尾巴上最后的输出一点落盘时间
+                time.sleep(2)  # 给最后几行输出一点落盘时间
                 break
         _kill_tree(proc)
     if not seen:
