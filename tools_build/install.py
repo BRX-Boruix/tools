@@ -88,8 +88,12 @@ def main(argv):
     # `-L<dir>` / `-l<name>`：透传给链接器，使程序产生正确的 DT_NEEDED。
     # 同时转发**直接的 `.so` 文件参数**——`-l` 解析在当前链接形态下不生效（实测），
     # 而把 `.so` 当输入文件交给 ld.lld 可以正确产生 DT_NEEDED。
+    # **`-o` 后面的名字不是输入**（2026-12-24 实测）：`-o liblay1.so` 会让输出名也被当成
+    # 输入 `.so`，于是 `liblay1.so` 里出现 `DT_NEEDED liblay1.so`（自己依赖自己）。
+    out_operand = argv[argv.index("-o") + 1] if "-o" in argv else None
     libargs = [a for a in argv
-               if a.startswith("-L") or a.startswith("-l") or a.endswith(".so")]
+               if (a.startswith("-L") or a.startswith("-l") or a.endswith(".so"))
+               and a != out_operand]
     objs = []
     for s in srcs:
         o = os.path.splitext(s)[0] + ".o"
@@ -106,7 +110,10 @@ def main(argv):
         # ——2026-12-23 实测。故 `-shared` 优先用 `libc_nocrt.a`（install 时一并产出）。
         nocrt = os.path.join(LIB, "libc_nocrt.a")
         crt_lib = nocrt if os.path.isfile(nocrt) else os.path.join(LIB, "libc.a")
-        shlink = [lld, "-shared", "-soname", soname, "-z", "norelro", "-o", out] + objs + [
+        # **`-shared` 也要转发 `.so` 参数**（2026-12-24 实测缺它）：库依赖库是最常见的
+        # 插件形态，而此前 `-shared` 分支把 `libargs` 漏了 ⇒ `liblay1.so` 里根本没有
+        # `DT_NEEDED liblay2.so`，运行期只能靠调用方手工先 dlopen 一遍。
+        shlink = [lld, "-shared", "-soname", soname, "-z", "norelro", "-o", out] + objs + libargs + [
             crt_lib, "-z", "noexecstack"]
         return subprocess.run(shlink).returncode
     # **`-u _start` 不能省**：链接了 .so 之后，`-e _start` 不再强制从 libc.a 拉入该符号，
