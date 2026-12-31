@@ -303,6 +303,12 @@ def cmd(args) -> int:
     # 原生 GCC（那时不会有 configure 旗标可加）。两份由**同一次 install、同一个源目录**写出，
     # 不存在漂移（不是"两份实现"，是同一份的两处落点）。
     shutil.copytree(inc_src, os.path.join(prefix, "usr", "include"), dirs_exist_ok=True)
+    # **boruixone 的 C 头**（原生 API SDK，独立仓）：有就铺进两处 include。
+    # 它不是 libc 的头，但 C 程序经 `-I <sysroot>/include` 找 `<boruixone.h>`，故与 libc 头同处。
+    sdk_inc = os.path.join(config.PROJECT_ROOT, "boruixone", "include", "boruixone.h")
+    if os.path.isfile(sdk_inc):
+        shutil.copy(sdk_inc, os.path.join(inc_dir, "boruixone.h"))
+        shutil.copy(sdk_inc, os.path.join(prefix, "usr", "include", "boruixone.h"))
     shutil.copy(os.path.join(config.PROJECT_ROOT, "csrc", "linker.ld"),
                 os.path.join(lib_dir, "linker.ld"))
     # **PIE 的链接脚本也必须有**（2026-12-24 补）：驱动在「链接了 .so」时用
