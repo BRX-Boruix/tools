@@ -50,7 +50,7 @@ RUN_ORDER = [
 ]
 
 EXPECT = [
-    ("Rust 自测", ["BORUIXONE-SELFTEST pass=26 fail=0", "SELFTEST-CHILD ran"]),
+    ("Rust 自测", ["BORUIXONE-SELFTEST pass=28 fail=0", "SELFTEST-CHILD ran"]),
     ("C 自测", ["BORUIXONE-C-SELFTEST pass=31 fail=0", "C-SELFTEST-CHILD ran"]),
     ("coreutils 小工具 ls", ["/:", "total "]),
     ("C cat 例", ["Welcome to BORUIX Real Ext2 Filesystem!"]),
