@@ -420,7 +420,8 @@
     "PIPE_BUF": 4096,
     "FLOCK_CMD_SHARED": 0,
     "FLOCK_CMD_EXCLUSIVE": 1,
-    "FLOCK_CMD_UNLOCK": 2
+    "FLOCK_CMD_UNLOCK": 2,
+    "SPAWN_INHERIT": 18446744073709551615
   },
   "paths": {
     "CONSOLE_PATH": "/devices/console",
@@ -1344,6 +1345,10 @@
     },
     "AT_EXECFN": {
       "v": 31,
+      "ty": "u64"
+    },
+    "AT_ARGV_MODE": {
+      "v": 4096,
       "ty": "u64"
     },
     "AT_NULL": {

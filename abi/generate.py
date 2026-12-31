@@ -71,10 +71,12 @@ LIBC_ERRNO_RS = os.path.join(ROOT, "libc", "src", "errno.rs")
 
 # 每份生成物要带哪些数值：(JSON 里的名字, 该侧 Rust 类型)
 KERNEL_VALUES = (("PATH_MAX", "usize"), ("FLOCK_CMD_SHARED", "u64"),
-                 ("FLOCK_CMD_EXCLUSIVE", "u64"), ("FLOCK_CMD_UNLOCK", "u64"))
+                 ("FLOCK_CMD_EXCLUSIVE", "u64"), ("FLOCK_CMD_UNLOCK", "u64"),
+                 ("SPAWN_INHERIT", "u64"))
 VFS_VALUES = (("PAGE_SIZE", "usize"), ("NAME_MAX", "usize"))
 IPC_VALUES = (("PIPE_BUF", "usize"),)
-LIBSYS_VALUES = (("FLOCK_CMD_SHARED", "u64"), ("FLOCK_CMD_EXCLUSIVE", "u64"), ("FLOCK_CMD_UNLOCK", "u64"))
+LIBSYS_VALUES = (("FLOCK_CMD_SHARED", "u64"), ("FLOCK_CMD_EXCLUSIVE", "u64"), ("FLOCK_CMD_UNLOCK", "u64"),
+                 ("SPAWN_INHERIT", "u64"))
 LIBC_VALUES = (("PAGE_SIZE", "c_int"), ("PATH_MAX", "c_long"), ("NAME_MAX", "c_long"), ("PIPE_BUF", "c_long"))
 
 
