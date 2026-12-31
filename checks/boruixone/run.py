@@ -38,14 +38,22 @@ RUST_EXAMPLES = [
 # C 例：源文件 + 产物名
 C_EXAMPLES = [
     (["c-examples/selftest.c", "c/boruixone.c"], "boruixone-c-selftest.elf"),
+    (["c-examples/cat.c", "c/boruixone.c"], "boruixone-cat.elf"),
 ]
 
-RUN_ORDER = ["boruixone-selftest.elf", "boruixone-c-selftest.elf", "boruixone-ls.elf"]
+# (程序名, 参数)：参数可为空串。
+RUN_ORDER = [
+    ("boruixone-selftest.elf", ""),
+    ("boruixone-c-selftest.elf", ""),
+    ("boruixone-ls.elf", ""),
+    ("boruixone-cat.elf", "/volumes/BORUIX_DATA/welcome.txt"),
+]
 
 EXPECT = [
     ("Rust 自测", ["BORUIXONE-SELFTEST pass=22 fail=0", "SELFTEST-CHILD ran"]),
     ("C 自测", ["BORUIXONE-C-SELFTEST pass=26 fail=0", "C-SELFTEST-CHILD ran"]),
     ("coreutils 小工具 ls", ["/:", "total "]),
+    ("C cat 例", ["Welcome to BORUIX Real Ext2 Filesystem!"]),
 ]
 
 NEGATIVE = [
@@ -154,8 +162,9 @@ def _raw(log_path):
 
 def boot(log_path, timeout_s, kernel_build=True):
     parts = []
-    for prog in RUN_ORDER:
-        parts.append("/volumes/BORUIX_DATA/3p/" + prog)
+    for prog, args in RUN_ORDER:
+        cmd = "/volumes/BORUIX_DATA/3p/" + prog + ((" " + args) if args else "")
+        parts.append(cmd)
         parts.append("echo ===%s===" % prog)
     parts.append("echo " + SENTINEL)
     env = dict(os.environ)
